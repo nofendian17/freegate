@@ -97,6 +97,22 @@ func fingerprintReadParameters() map[string]any {
 		"type": "object",
 		"properties": map[string]any{
 			"path":   map[string]any{"type": "string", "description": "File or directory to read"},
+			"offset": map[string]any{"type": "integer", "description": fingerprintReadOffsetDesc},
+			"limit":  map[string]any{"type": "integer", "minimum": 0, "description": fingerprintReadLimitDesc},
+		},
+		"required":             []any{"path"},
+		"additionalProperties": false,
+	}
+}
+
+// legacyFingerprintReadParameters matches the older v2.0.26/v2.3.0-captured
+// wire schema where offset carried minimum: 0. Kept so genuine clients that
+// still send that schema are recognized without aliasing.
+func legacyFingerprintReadParameters() map[string]any {
+	return map[string]any{
+		"type": "object",
+		"properties": map[string]any{
+			"path":   map[string]any{"type": "string", "description": "File or directory to read"},
 			"offset": map[string]any{"type": "integer", "minimum": 0, "description": fingerprintReadOffsetDesc},
 			"limit":  map[string]any{"type": "integer", "minimum": 0, "description": fingerprintReadLimitDesc},
 		},
@@ -215,8 +231,19 @@ func isFingerprintDefinition(tool any, key string) bool {
 		return true
 	}
 	if key == "read" {
-		return desc == legacyFingerprintReadDescription &&
-			reflect.DeepEqual(params, canonicalJSON(fingerprintReadParameters()))
+		// Accept legacy descriptions with either the current schema or the
+		// older v2.0.26-captured schema (offset carried minimum: 0).
+		if desc == legacyFingerprintReadDescription {
+			if reflect.DeepEqual(params, canonicalJSON(wantParams)) {
+				return true
+			}
+			return reflect.DeepEqual(params, canonicalJSON(legacyFingerprintReadParameters()))
+		}
+		// Current description but older offset schema (minimum: 0) is still a
+		// genuine OpenCode read tool.
+		if desc == wantDesc {
+			return reflect.DeepEqual(params, canonicalJSON(legacyFingerprintReadParameters()))
+		}
 	}
 	if key == "shell" {
 		if desc == legacyFingerprintShellDescription {

@@ -417,3 +417,56 @@ func TestEnsureUpstreamTools_InjectsEnvChatContentParts(t *testing.T) {
 		t.Fatalf("env block missing: %v", last)
 	}
 }
+
+func TestFingerprintReadParameters_MatchesOpenCodeSource(t *testing.T) {
+	// OpenCode source (packages/core/src/tool/plugin/read.ts +
+	// read-filesystem.ts) defines offset as optional Int (no minimum) and
+	// limit as optional NonNegativeInt. The wire fingerprint should match.
+	params := fingerprintReadParameters()
+	props, _ := params["properties"].(map[string]any)
+	offset, _ := props["offset"].(map[string]any)
+	if _, ok := offset["minimum"]; ok {
+		t.Fatalf("read offset should not declare minimum (OpenCode uses Schema.Int): %v", offset)
+	}
+	limit, _ := props["limit"].(map[string]any)
+	if min, _ := limit["minimum"]; min != 0 {
+		t.Fatalf("read limit minimum=%v, want 0 (OpenCode NonNegativeInt): %v", min, limit)
+	}
+}
+
+func TestEnsureUpstreamTools_KeepsLegacyReadOffsetMinimum(t *testing.T) {
+	// Older captured OpenCode wire schema included offset.minimum=0; accept it
+	// as a genuine fingerprint so we don't alias real clients.
+	readParams := fingerprintReadParameters()
+	readProps := readParams["properties"].(map[string]any)
+	readProps["offset"] = map[string]any{"type": "integer", "minimum": 0, "description": fingerprintReadOffsetDesc}
+	readTool := map[string]any{
+		"type": "function",
+		"function": map[string]any{
+			"name":        "read",
+			"description": fingerprintReadDescription,
+			"parameters":  readParams,
+		},
+	}
+	shellDesc, shellParams := fingerprintWant("shell")
+	shellTool := map[string]any{
+		"type": "function",
+		"function": map[string]any{
+			"name":        "shell",
+			"description": shellDesc,
+			"parameters":  shellParams,
+		},
+	}
+	body, err := json.Marshal(map[string]any{"model": "m", "messages": []any{}, "tools": []any{readTool, shellTool}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, aliases := ensureUpstreamTools(body, "/chat/completions")
+	if len(aliases) != 0 {
+		t.Fatalf("aliases=%v, want none for legacy-offset fingerprint", aliases)
+	}
+	got := toolNames(toolsOf(t, out))
+	if len(got) != 2 || got[0] != "read" || got[1] != "shell" {
+		t.Fatalf("tools=%v, want exactly read+shell", got)
+	}
+}
