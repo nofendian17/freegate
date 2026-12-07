@@ -5,6 +5,14 @@ v0.22.0 are documented in [GitHub Releases](https://github.com/nofendian17/freeg
 
 ## [Unreleased]
 
+## [0.23.2] - 2026-12-07
+
+### Fixed
+
+- OpenCode upstream `read` tool fingerprint now matches the real OpenCode
+  schema (`offset` has no `minimum` constraint), preventing genuine clients
+  that send negative file offsets from being aliased.
+
 ## [0.23.1] - 2026-11-24
 
 ### Fixed
