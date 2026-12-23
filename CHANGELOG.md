@@ -5,6 +5,15 @@ v0.22.0 are documented in [GitHub Releases](https://github.com/nofendian17/freeg
 
 ## [Unreleased]
 
+## [0.23.3] - 2026-12-24
+
+### Fixed
+
+- OpenCode upstream `shell` tool fingerprint now matches the current timeout
+  schema (foreground default 120000ms, capped at 600000ms/10m, explicit
+  background-stop wording), while still accepting the previous v2.3.0-era
+  timeout wording so older clients are not aliased.
+
 ## [0.23.2] - 2026-12-07
 
 ### Fixed
