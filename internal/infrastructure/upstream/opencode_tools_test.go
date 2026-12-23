@@ -470,3 +470,44 @@ func TestEnsureUpstreamTools_KeepsLegacyReadOffsetMinimum(t *testing.T) {
 		t.Fatalf("tools=%v, want exactly read+shell", got)
 	}
 }
+
+func TestEnsureUpstreamTools_KeepsLegacyShellTimeoutDescription(t *testing.T) {
+	// Older OpenCode shell tool wording for timeout should still be accepted
+	// as a genuine fingerprint so we don't alias real clients.
+	readDesc, readParams := fingerprintWant("read")
+	readTool := map[string]any{
+		"type": "function",
+		"function": map[string]any{
+			"name":        "read",
+			"description": readDesc,
+			"parameters":  readParams,
+		},
+	}
+	shellDesc, shellParams := fingerprintWant("shell")
+	shellProps := shellParams["properties"].(map[string]any)
+	shellProps["timeout"] = map[string]any{
+		"type":        "integer",
+		"minimum":     0,
+		"description": legacyFingerprintShellTimeoutDescV230,
+	}
+	shellTool := map[string]any{
+		"type": "function",
+		"function": map[string]any{
+			"name":        "shell",
+			"description": shellDesc,
+			"parameters":  shellParams,
+		},
+	}
+	body, err := json.Marshal(map[string]any{"model": "m", "messages": []any{}, "tools": []any{readTool, shellTool}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, aliases := ensureUpstreamTools(body, "/chat/completions")
+	if len(aliases) != 0 {
+		t.Fatalf("aliases=%v, want none for legacy shell timeout fingerprint", aliases)
+	}
+	got := toolNames(toolsOf(t, out))
+	if len(got) != 2 || got[0] != "read" || got[1] != "shell" {
+		t.Fatalf("tools=%v, want exactly read+shell", got)
+	}
+}

@@ -82,7 +82,13 @@ const (
 	fingerprintShellWorkdirDesc = "Working directory to execute the command in. " +
 		"Defaults to the current working directory. When possible, avoid changing directories " +
 		"in the command and set the working directory here instead."
-	fingerprintShellTimeoutDesc = "Optional timeout in milliseconds (default 120000). " +
+	fingerprintShellTimeoutDesc = "Optional timeout in milliseconds. " +
+		"The foreground wait defaults to 120000 and is capped at 600000 (10 minutes). " +
+		"After that, the command moves to the background and you will be notified when it finishes. " +
+		"With background: true, an explicit timeout stops the command."
+	// legacyFingerprintShellTimeoutDescV230 matches the v2.3.0/dev-era wording
+	// observed before the 10-minute cap wording landed.
+	legacyFingerprintShellTimeoutDescV230 = "Optional timeout in milliseconds (default 120000). " +
 		"When it expires, a foreground command moves to the background and a background command is stopped."
 	legacyFingerprintShellTimeoutDesc = "Timeout in milliseconds. Set to 0 to disable the timeout. " +
 		"Defaults to 120000 for foreground commands. Background commands have no timeout by default."
@@ -252,6 +258,17 @@ func isFingerprintDefinition(tool any, key string) bool {
 				"type":        "integer",
 				"minimum":     0,
 				"description": legacyFingerprintShellTimeoutDesc,
+			}
+			return reflect.DeepEqual(params, canonicalJSON(legacyParams))
+		}
+		// Current description but older timeout wording (v2.3.0/dev-era) is
+		// still a genuine OpenCode shell tool.
+		if desc == wantDesc {
+			legacyParams := fingerprintShellParameters()
+			legacyParams["properties"].(map[string]any)["timeout"] = map[string]any{
+				"type":        "integer",
+				"minimum":     0,
+				"description": legacyFingerprintShellTimeoutDescV230,
 			}
 			return reflect.DeepEqual(params, canonicalJSON(legacyParams))
 		}
